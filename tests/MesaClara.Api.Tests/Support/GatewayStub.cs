@@ -8,22 +8,24 @@ namespace MesaClara.Api.Tests.Support;
 internal sealed class GatewayStub(
     Func<GatewayRequest, CancellationToken, Task<HttpResponseMessage>>? respond = null) : HttpMessageHandler
 {
-    public const string PaymentId = "payments_integration_123";
-    public const string PixCode = $"SIMULATED_PIX_NOT_PAYABLE_{PaymentId}";
+    public const string PaymentId = "PAYZU20261128TEST000000";
+    public const string PixCode = "SANDBOX_QR_CODE_TEST_123";
     public ConcurrentQueue<GatewayRequest> Requests { get; } = new();
 
-    public static HttpResponseMessage Created(GatewayRequest request, string environment = "staging", bool simulated = true)
+    public static HttpResponseMessage Charge(
+        GatewayRequest creation, string status = "PENDING", string type = "DEPOSIT",
+        string? id = PaymentId, string? reference = null, decimal? amount = null, string? qrCodeText = PixCode)
     {
-        return new HttpResponseMessage(HttpStatusCode.Created)
+        return new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = JsonContent.Create(new
             {
-                id = PaymentId,
-                reference = request.Body.GetProperty("reference").GetString(),
-                status = request.Body.GetProperty("status").GetString(),
-                environment,
-                simulated,
-                pix_code = PixCode
+                id,
+                clientReference = reference ?? creation.Body.GetProperty("clientReference").GetString(),
+                amount = amount ?? creation.Body.GetProperty("amount").GetDecimal(),
+                type,
+                status,
+                qrCodeText
             })
         };
     }
@@ -41,9 +43,18 @@ internal sealed class GatewayStub(
                 : await request.Content.ReadFromJsonAsync<JsonElement>(cancellationToken));
         Requests.Enqueue(capture);
 
-        return respond is null
-            ? Created(capture)
-            : await respond(capture, cancellationToken);
+        if (respond is not null)
+        {
+            return await respond(capture, cancellationToken);
+        }
+
+        if (capture.Method == HttpMethod.Post)
+        {
+            return Charge(capture);
+        }
+
+        var creation = Requests.First(call => call.Method == HttpMethod.Post);
+        return Charge(creation, status: "COMPLETED", qrCodeText: null);
     }
 }
 

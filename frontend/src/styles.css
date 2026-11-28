@@ -290,7 +290,7 @@ label {
   font-weight: 700;
 }
 
-select, input {
+input {
   inline-size: 100%;
   min-inline-size: 0;
   min-height: 2.8rem;
@@ -299,15 +299,6 @@ select, input {
   border-radius: .46rem;
   background: var(--paper);
   color: var(--ink);
-}
-
-select {
-  appearance: none;
-  background-image: linear-gradient(45deg, transparent 51%, #35503b 51%), linear-gradient(135deg, #35503b 51%, transparent 51%);
-  background-position: calc(100% - 1.1rem) 51%, calc(100% - .78rem) 51%;
-  background-size: .34rem .34rem;
-  background-repeat: no-repeat;
-  padding-inline-end: 2rem;
 }
 
 .field-tip { margin-block: .4rem .7rem; color: var(--muted); font-size: .87rem; }
@@ -346,8 +337,8 @@ select {
   cursor: pointer;
 }
 
-.text-button:hover:not(:disabled) { color: #122d22; }
-.text-button:disabled { opacity: .65; }
+.text-button:hover:not(:disabled):not([aria-disabled="true"]) { color: #122d22; }
+.text-button:disabled, .text-button[aria-disabled="true"] { opacity: .65; cursor: default; }
 
 .payment-result {
   padding: .8rem;
@@ -359,6 +350,7 @@ select {
 
 .payment-result__top { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
 .payment-result p { margin-block-start: .42rem; color: var(--muted); font-size: .88rem; }
+.payment-result .payment-result__warning { padding: .5rem; border-radius: .4rem; background: #f8ebbc; color: #674a08; }
 .payment-status { padding: .16rem .52rem; border-radius: 1rem; background: #f1eee2; font-size: .86rem; font-weight: 700; }
 .payment-status--pending { background: #f8ebbc; color: #674a08; }
 .payment-status--approved { background: #dceedd; color: #215639; }

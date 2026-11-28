@@ -8,13 +8,13 @@ builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<PaymentRepository>();
 builder.Services.AddSingleton<PaymentService>();
-builder.Services.AddSingleton<JuntosSeFazGateway>();
+builder.Services.AddSingleton<PayZuGateway>();
 
-builder.Services.AddHttpClient(JuntosSeFazGateway.ClientName, client =>
+builder.Services.AddHttpClient(PayZuGateway.ClientName, client =>
 {
-    client.BaseAddress = new Uri("https://www.juntosefaz.com.br/gateway/api/v1/");
+    client.BaseAddress = new Uri(PayZuGateway.BaseUrl);
     client.Timeout = TimeSpan.FromSeconds(10);
-    client.MaxResponseContentBufferSize = 64 * 1024;
+    client.MaxResponseContentBufferSize = 128 * 1024;
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
 {
     AllowAutoRedirect = false,
@@ -29,6 +29,13 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 30,
+            Window = TimeSpan.FromMinutes(1)
+        }));
+    options.AddPolicy("find-payment", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "local",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 90,
             Window = TimeSpan.FromMinutes(1)
         }));
 });

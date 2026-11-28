@@ -14,20 +14,24 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
 export const paymentStatuses = {
   pending: {
     label: 'Pendente',
-    description: 'O sandbox criou a transação com status pendente.',
+    description: 'A cobrança de teste está aguardando confirmação.',
   },
   approved: {
     label: 'Aprovado',
-    description: 'O sandbox aprovou este pagamento de teste.',
+    description: 'O gateway confirmou a cobrança de teste.',
   },
   declined: {
     label: 'Recusado',
-    description: 'O sandbox simulou uma recusa. Você pode testar outro cenário.',
+    description: 'O gateway encerrou a cobrança sem confirmar o pagamento.',
   },
   failed: {
     label: 'Falhou',
-    description: 'O sandbox simulou uma falha. Você pode iniciar outro teste.',
+    description: 'A cobrança foi encerrada sem uma confirmação válida. Você pode iniciar outro teste.',
   },
+}
+
+export function canRefreshPayment(payment) {
+  return payment?.provider === 'payzu' && payment.status === 'pending'
 }
 
 export function formatMoney(amountInCents) {

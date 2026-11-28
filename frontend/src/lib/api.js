@@ -9,9 +9,11 @@ async function requestJson(path, options) {
   let response
 
   try {
+    const timeout = AbortSignal.timeout(15000)
+    const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout
     response = await fetch(path, {
       ...options,
-      signal: AbortSignal.timeout(15000),
+      signal,
     })
   } catch {
     throw new ApiError('A API não respondeu. Verifique a conexão e tente novamente.')
@@ -44,6 +46,6 @@ export function createPayment(order) {
   })
 }
 
-export function findPayment(id) {
-  return requestJson(`/api/payments/${encodeURIComponent(id)}`)
+export function findPayment(id, signal) {
+  return requestJson(`/api/payments/${encodeURIComponent(id)}`, { signal })
 }

@@ -7,8 +7,8 @@ namespace MesaClara.Api.Data;
 public sealed class PaymentRepository
 {
     private const string SelectPayment = """
-        SELECT id, request_id, product_id, scenario, amount_in_cents,
-               status, gateway_payment_id, pix_code, created_at
+        SELECT id, request_id, product_id, amount_in_cents,
+               status, gateway_payment_id, pix_code, created_at, provider
         FROM payments
         """;
 
@@ -38,9 +38,12 @@ public sealed class PaymentRepository
         await connection.OpenAsync();
 
         await using var command = connection.CreateCommand();
-        command.CommandText = """
-            PRAGMA journal_mode = WAL;
+        command.CommandText = "PRAGMA journal_mode = WAL;";
+        await command.ExecuteNonQueryAsync();
 
+        await using var transaction = connection.BeginTransaction();
+        command.Transaction = transaction;
+        command.CommandText = """
             CREATE TABLE IF NOT EXISTS payments (
                 id TEXT NOT NULL PRIMARY KEY,
                 request_id TEXT NOT NULL UNIQUE,
@@ -50,10 +53,21 @@ public sealed class PaymentRepository
                 status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'declined', 'failed')),
                 gateway_payment_id TEXT NOT NULL,
                 pix_code TEXT NOT NULL,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                provider TEXT NOT NULL DEFAULT 'juntos-se-faz'
             );
             """;
         await command.ExecuteNonQueryAsync();
+
+        // Bancos da versão anterior ainda não identificam o provedor de cada registro.
+        command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('payments') WHERE name = 'provider';";
+        if ((long)(await command.ExecuteScalarAsync())! == 0)
+        {
+            command.CommandText = "ALTER TABLE payments ADD COLUMN provider TEXT NOT NULL DEFAULT 'juntos-se-faz';";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        await transaction.CommitAsync();
     }
 
     public Task<Payment?> FindByIdAsync(Guid id, CancellationToken cancellationToken)
@@ -75,21 +89,38 @@ public sealed class PaymentRepository
         command.CommandText = """
             INSERT INTO payments (
                 id, request_id, product_id, scenario, amount_in_cents,
-                status, gateway_payment_id, pix_code, created_at
+                status, gateway_payment_id, pix_code, created_at, provider
             ) VALUES (
-                $id, $request_id, $product_id, $scenario, $amount_in_cents,
-                $status, $gateway_payment_id, $pix_code, $created_at
+                $id, $request_id, $product_id, 'pending', $amount_in_cents,
+                $status, $gateway_payment_id, $pix_code, $created_at, $provider
             ) ON CONFLICT (request_id) DO NOTHING;
             """;
         command.Parameters.AddWithValue("$id", payment.Id.ToString("D"));
         command.Parameters.AddWithValue("$request_id", payment.RequestId.ToString("D"));
         command.Parameters.AddWithValue("$product_id", payment.ProductId);
-        command.Parameters.AddWithValue("$scenario", payment.Scenario);
         command.Parameters.AddWithValue("$amount_in_cents", payment.AmountInCents);
         command.Parameters.AddWithValue("$status", payment.Status);
         command.Parameters.AddWithValue("$gateway_payment_id", payment.GatewayPaymentId);
         command.Parameters.AddWithValue("$pix_code", payment.PixCode);
         command.Parameters.AddWithValue("$created_at", payment.CreatedAt.ToString("O", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$provider", payment.Provider);
+
+        return await command.ExecuteNonQueryAsync() == 1;
+    }
+
+    public async Task<bool> TrySetStatusAsync(Payment payment, string status)
+    {
+        await using var connection = new SqliteConnection(_connectionString);
+        await connection.OpenAsync();
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE payments SET status = $status
+            WHERE id = $id AND provider = $provider AND status = 'pending';
+            """;
+        command.Parameters.AddWithValue("$id", payment.Id.ToString("D"));
+        command.Parameters.AddWithValue("$provider", payment.Provider);
+        command.Parameters.AddWithValue("$status", status);
 
         return await command.ExecuteNonQueryAsync() == 1;
     }
@@ -113,11 +144,11 @@ public sealed class PaymentRepository
             Guid.Parse(row.GetString(0)),
             Guid.Parse(row.GetString(1)),
             row.GetString(2),
-            row.GetString(3),
-            row.GetInt32(4),
+            row.GetInt32(3),
+            row.GetString(4),
             row.GetString(5),
             row.GetString(6),
-            row.GetString(7),
-            DateTimeOffset.ParseExact(row.GetString(8), "O", CultureInfo.InvariantCulture));
+            DateTimeOffset.ParseExact(row.GetString(7), "O", CultureInfo.InvariantCulture),
+            row.GetString(8));
     }
 }

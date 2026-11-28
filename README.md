@@ -1,6 +1,8 @@
 # Mesa Clara
 
-Mesa Clara é uma loja demonstrativa de kits digitais de organização. A pessoa escolhe um kit, inicia um Pix de teste e pode voltar para consultar o mesmo pagamento. O projeto foi desenvolvido para o [desafio técnico da Juntos Se Faz](https://github.com/juntosefaz/Testevagajunior/blob/main/README.md).
+Mesa Clara é uma loja demonstrativa de kits digitais de organização. A pessoa escolhe um kit, inicia um Pix de teste e pode voltar para consultar o mesmo pagamento.
+
+O projeto começou como uma entrega para o desafio técnico da Juntos Se Faz. Esta versão usa o **sandbox do PayZu Pix** como alternativa. O PayZu está fora da lista de provedores do desafio e a aceitação dessa alternativa depende da avaliação. [Enunciado original](https://github.com/juntosefaz/Testevagajunior/blob/main/README.md)
 
 ## Tecnologias
 
@@ -11,9 +13,13 @@ Mesa Clara é uma loja demonstrativa de kits digitais de organização. A pessoa
 
 ## Como rodar
 
+### Obter a credencial de teste
+
+Na página de credenciais do PayZu, informe seu e-mail e confirme o código de seis dígitos recebido. O token `sbx_` aparece uma vez e vale 24 horas. É um acesso gratuito ao sandbox, sem CPF e sem cobrança real. Gere um novo token quando o anterior expirar. [Credencial do sandbox PayZu Pix](https://docs.payzu.com.br/sandbox)
+
 ### Com Docker
 
-1. Copie [`.env.example`](.env.example) para `.env` e informe o token de staging em `GATEWAY_TOKEN`.
+1. Copie [`.env.example`](.env.example) para `.env` e informe o token de teste em `PAYZU_SANDBOX_TOKEN`.
 2. Na raiz, execute `docker compose up --build`.
 3. Abra [http://localhost:8080](http://localhost:8080).
 
@@ -23,7 +29,7 @@ Interface e API usam a mesma origem. O volume `pagamentos` mantém o banco ao re
 
 Use o SDK do .NET 10, Node.js 24 e npm. Configure o token localmente antes de iniciar a API.
 
-No Windows, a partir da raiz, execute `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Configurar-Sandbox.ps1`. O comando pede o token com entrada oculta e grava a configuração em `dotnet user-secrets`. Em outros ambientes, defina a variável `Gateway__Token` no terminal da API ou use o gerenciador de segredos do .NET para preencher a chave `Gateway:Token`.
+No Windows, a partir da raiz, execute `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Configurar-Sandbox.ps1`. O comando pede o token com entrada oculta e grava a configuração em `dotnet user-secrets`. Em outros ambientes, defina a variável `PayZu__SandboxToken` no terminal da API ou configure a chave `PayZu:SandboxToken` com o gerenciador de segredos do .NET.
 
 Suba a API em um terminal a partir da raiz com este comando.
 
@@ -43,19 +49,20 @@ Abra a URL impressa pelo Vite, normalmente [http://localhost:5173](http://localh
 
 | Configuração | Para que serve |
 | --- | --- |
-| `Gateway__Token` | Token de staging lido pelo servidor. A API também aceita `Gateway:Token` via user secrets em desenvolvimento. |
+| `PayZu__SandboxToken` | Token `sbx_` lido pelo servidor. A API também aceita `PayZu:SandboxToken` via user secrets em desenvolvimento. |
 | `ConnectionStrings__Payments` | Opcional. Altera a conexão SQLite. Por padrão, o banco fica em `backend/MesaClara.Api/.local-data/payments.db`. |
-| `GATEWAY_TOKEN` | Entrada do `.env` para Docker Compose. O Compose repassa o valor como `Gateway__Token`. |
+| `PAYZU_SANDBOX_TOKEN` | Entrada do `.env` para Docker Compose. O Compose repassa o valor como `PayZu__SandboxToken`. |
 
-O catálogo e os testes automatizados funcionam sem credenciais. A criação de pagamentos pelo fluxo normal exige o token. O cadastro e a ativação são feitos no [portal de desenvolvimento da Juntos Se Faz](https://www.juntosefaz.com.br/gateway/conta?tab=cadastro).
+O catálogo e os testes automatizados funcionam sem credenciais. A criação de pagamentos pelo fluxo normal exige a credencial do PayZu. As antigas chaves `Gateway:Token` e `GATEWAY_TOKEN` deixaram de ser usadas.
 
 ## Como funciona o pagamento
 
-1. A interface carrega o catálogo da API e envia o ID do kit, o cenário de teste e uma identificação da tentativa.
-2. A API valida a entrada, busca o preço no próprio catálogo e envia a criação ao endpoint `/payments` do [sandbox oficial](https://www.juntosefaz.com.br/gateway/docs#payments).
-3. A API grava o identificador, o valor em centavos, o código Pix simulado e o status devolvido no SQLite. A interface usa o ID local para consultar o pagamento depois.
+1. A interface carrega o catálogo da API e envia o ID do kit e o UUID da tentativa.
+2. A API valida a entrada, busca o preço no catálogo e chama `POST /v1/pix`. O valor é enviado em reais e o UUID é usado como `clientReference`. [Criação de cobrança no PayZu](https://docs.payzu.com.br/api/post-pix)
+3. A API grava o identificador, o valor em centavos, o código Pix simulado e o status no SQLite. A interface usa o identificador local para consultar o pagamento.
+4. Para um pagamento pendente do PayZu, a API consulta `GET /v1/pix?id=...` e salva o resultado. Se a consulta falhar, a interface pode mostrar o último status conhecido. [Consulta no PayZu](https://docs.payzu.com.br/api/get-pix)
 
-O sandbox simula os estados pendente, aprovado, recusado e falhou. Cada transação preserva o status retornado na criação. O endpoint de consulta do provedor devolve dados demonstrativos, sem guardar pagamentos anteriores. Por isso, o GET da aplicação consulta a própria base. O código Pix gerado em staging não pode ser pago.
+No fluxo padrão do sandbox, o PayZu cria a cobrança como pendente e simula a confirmação após cerca de dez segundos. A aplicação chama apenas `pix.sandbox.payzu.dev`. Os registros antigos da integração com a Juntos Se Faz continuam no SQLite e são lidos sem chamadas ao provedor anterior. [Comportamento do sandbox](https://docs.payzu.com.br/docs/pix-processamento/sandbox)
 
 Os valores são definidos no servidor. O formulário usa dados fictícios e dispensa dados bancários e informações do comprador. O token fica apenas no servidor, e o projeto ignora o `.env` e os arquivos do banco. A API devolve mensagens de erro próprias e mantém as respostas internas do gateway fora do navegador.
 
@@ -75,7 +82,7 @@ backend/MesaClara.Api/         API em C#
 tests/MesaClara.Api.Tests/      Testes da API com SQLite e transporte HTTP de teste
 ```
 
-Para seguir uma compra no código, comece pela rota de criação no controller, que valida a entrada. O service coordena a chamada ao gateway e a gravação. A consulta posterior começa no mesmo controller e retorna os dados gravados no SQLite.
+Para seguir uma compra no código, comece pela rota de criação no controller, que valida a entrada. O service coordena a chamada ao gateway e a gravação. A consulta posterior começa no mesmo controller, lê o registro no SQLite e atualiza o status quando o pagamento do PayZu está pendente.
 
 ## Como verificar
 
@@ -85,12 +92,12 @@ npm --prefix frontend ci
 npm --prefix frontend run build
 ```
 
-Os testes da API usam SQLite e substituem o transporte HTTP para verificar o contrato com o provedor, os dados enviados, a persistência, a validação e as falhas. Eles não usam token. Use o seguinte roteiro para verificar o fluxo com o sandbox oficial.
+Os testes da API usam SQLite e substituem o transporte HTTP para verificar o contrato com o provedor, os dados enviados, a persistência, a validação e as falhas. Eles não precisam de uma credencial real. Use o seguinte roteiro para verificar o fluxo com o sandbox do PayZu.
 
-1. Escolha um kit, gere um Pix em cenário **Aprovado** e confira o status e o total.
-2. Recarregue a página do pagamento e consulte o mesmo registro.
-3. Crie outra transação em **Recusado** e confira a mensagem exibida.
-4. Repita em uma tela estreita e navegue pelo formulário usando o teclado.
+1. Escolha um kit, gere um Pix de teste e confira o total e o código retornado.
+2. Confira o estado **Pendente** e aguarde a confirmação simulada, normalmente em cerca de dez segundos.
+3. Abra a consulta pelo ID do pagamento e confira o status salvo. Reinicie a API para verificar que o registro continua no SQLite.
+4. Consulte um ID inexistente para conferir a mensagem de erro. Repita em uma tela estreita e navegue pelo formulário usando o teclado.
 
 ## Uso de IA
 

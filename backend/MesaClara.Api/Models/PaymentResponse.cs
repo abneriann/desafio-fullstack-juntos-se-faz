@@ -7,9 +7,11 @@ public sealed record PaymentResponse(
     string Status,
     string GatewayPaymentId,
     string PixCode,
-    DateTimeOffset CreatedAt)
+    DateTimeOffset CreatedAt,
+    string Provider,
+    bool StatusSynced)
 {
-    public static PaymentResponse FromPayment(Payment payment)
+    public static PaymentResponse FromPayment(Payment payment, bool statusSynced = true)
     {
         return new PaymentResponse(
             payment.Id,
@@ -18,6 +20,8 @@ public sealed record PaymentResponse(
             payment.Status,
             payment.GatewayPaymentId,
             payment.PixCode,
-            payment.CreatedAt);
+            payment.CreatedAt,
+            payment.Provider,
+            statusSynced);
     }
 }

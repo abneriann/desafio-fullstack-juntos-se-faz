@@ -22,11 +22,6 @@ public sealed class PaymentsController(PaymentService paymentService) : Controll
             ModelState.AddModelError("productId", "Selecione um produto disponível no catálogo.");
         }
 
-        if (!PaymentStatus.IsValid(request.Scenario))
-        {
-            ModelState.AddModelError("scenario", "Selecione um cenário de teste válido.");
-        }
-
         if (request.RequestId == Guid.Empty)
         {
             ModelState.AddModelError("requestId", "Informe um identificador de tentativa válido.");
@@ -39,7 +34,7 @@ public sealed class PaymentsController(PaymentService paymentService) : Controll
 
         try
         {
-            var result = await paymentService.CreateAsync(product, request.Scenario!, request.RequestId, cancellationToken);
+            var result = await paymentService.CreateAsync(product, request.RequestId, cancellationToken);
             if (result.Payment is null)
             {
                 return Problem(
@@ -63,10 +58,11 @@ public sealed class PaymentsController(PaymentService paymentService) : Controll
     }
 
     [HttpGet("{id:guid}")]
+    [EnableRateLimiting("find-payment")]
     public async Task<ActionResult<PaymentResponse>> FindById(Guid id, CancellationToken cancellationToken)
     {
-        var payment = await paymentService.FindByIdAsync(id, cancellationToken);
-        if (payment is null)
+        var result = await paymentService.FindByIdAsync(id, cancellationToken);
+        if (result is null)
         {
             return Problem(
                 statusCode: StatusCodes.Status404NotFound,
@@ -74,6 +70,6 @@ public sealed class PaymentsController(PaymentService paymentService) : Controll
                 detail: "Confira a referência e tente novamente.");
         }
 
-        return Ok(PaymentResponse.FromPayment(payment));
+        return Ok(PaymentResponse.FromPayment(result.Payment, result.StatusSynced));
     }
 }

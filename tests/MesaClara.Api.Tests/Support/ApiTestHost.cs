@@ -12,7 +12,7 @@ internal sealed class ApiTestHost(
     string sandboxToken = ApiTestHost.FictitiousToken,
     TimeSpan? gatewayTimeout = null) : WebApplicationFactory<Program>
 {
-    public const string FictitiousToken = "mesa-clara-integration-test-only";
+    public const string FictitiousToken = "sbx_mesa-clara-integration-test-only";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -22,14 +22,14 @@ internal sealed class ApiTestHost(
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Payments"] = database.ConnectionString,
-                ["Gateway:Token"] = sandboxToken
+                ["PayZu:SandboxToken"] = sandboxToken
             });
         });
 
         builder.ConfigureTestServices(services =>
         {
             // All requests from the gateway client stay in the test process.
-            var client = services.AddHttpClient("JuntosSeFazGateway")
+            var client = services.AddHttpClient("PayZuGateway")
                 .ConfigurePrimaryHttpMessageHandler(() => gateway);
 
             if (gatewayTimeout is { } timeout)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { findPayment } from '../lib/api.js'
-import { isPaymentId, paymentIdFromUrl } from '../lib/payments.js'
+import { canRefreshPayment, isPaymentId, paymentIdFromUrl } from '../lib/payments.js'
 import PaymentResult from './PaymentResult.jsx'
 
 export default function PaymentLookup({ recentPaymentId }) {
@@ -14,7 +14,7 @@ export default function PaymentLookup({ recentPaymentId }) {
     if (inFlight.current) return
 
     const trimmed = value.trim()
-    setPayment(null)
+    if (payment?.id.toLowerCase() !== trimmed.toLowerCase()) setPayment(null)
     setError('')
 
     if (!isPaymentId(trimmed)) {
@@ -51,7 +51,7 @@ export default function PaymentLookup({ recentPaymentId }) {
       <div className="lookup__intro">
         <p className="eyebrow">Pagamentos de teste</p>
         <h2 id="lookup-title">Consultar pagamento</h2>
-        <p>Use o ID gerado no seu pedido para ver o status salvo.</p>
+        <p>Use o ID gerado no seu pedido para consultar o status.</p>
       </div>
 
       <div className="lookup__content">
@@ -83,10 +83,15 @@ export default function PaymentLookup({ recentPaymentId }) {
         </form>
 
         <div role="status" className="sr-only">
-          {loading ? 'Buscando o status salvo.' : payment ? 'Pagamento encontrado. O status está disponível abaixo.' : ''}
+          {loading ? 'Consultando o status.' : payment ? 'Pagamento encontrado. O status está disponível abaixo.' : ''}
         </div>
         {error && <p id="lookup-error" className="message message--error" role="alert">{error}</p>}
         {payment && <PaymentResult key={payment.id} payment={payment} />}
+        {canRefreshPayment(payment) && (
+          <button type="button" className="text-button" aria-disabled={loading} onClick={() => lookup(payment.id)}>
+            {loading ? 'Atualizando status…' : 'Atualizar status'}
+          </button>
+        )}
       </div>
     </section>
   )
