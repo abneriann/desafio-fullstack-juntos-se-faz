@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Gateway__Token: ${GATEWAY_TOKEN:-}
+      ConnectionStrings__Payments: Data Source=/app/.local-data/payments.db
+    volumes:
+      - pagamentos:/app/.local-data
+
+volumes:
+  pagamentos:

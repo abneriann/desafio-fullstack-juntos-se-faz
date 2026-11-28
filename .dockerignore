@@ -1,0 +1,15 @@
+.git
+.github
+**/node_modules
+**/dist
+**/bin
+**/obj
+**/TestResults
+**/.local-data
+**/*.db*
+**/*.sqlite*
+**/appsettings.Local.json
+**/appsettings.*.local.json
+**/.env*
+tests
+scripts
