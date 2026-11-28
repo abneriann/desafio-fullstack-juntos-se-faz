@@ -36,6 +36,9 @@ jobs:
         run: |
           docker compose up --build --detach
           trap 'docker compose down -v' EXIT
-          curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 http://127.0.0.1:8080/health
+          if ! curl --fail --silent --show-error --max-time 3 --retry 12 --retry-all-errors --retry-delay 2 http://127.0.0.1:8080/health; then
+            docker compose logs --no-color app
+            exit 1
+          fi
           curl --fail --silent --show-error http://127.0.0.1:8080/api/products | grep -q 'agenda-clara'
           curl --fail --silent --show-error http://127.0.0.1:8080/ | grep -q 'Mesa Clara'
