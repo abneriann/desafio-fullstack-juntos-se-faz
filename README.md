@@ -70,21 +70,23 @@ Veja as rotas, os exemplos e os códigos HTTP em [docs/API.md](docs/API.md).
 
 ## Organização do código
 
-`MesaClara.sln` reúne a API e os testes para abrir no editor.
+Abra [`MesaClara.sln`](MesaClara.sln) no editor para navegar pela API em C# e pelos testes.
 
-```text
-frontend/src/                  Interface, componentes, requisições e estilos
-backend/MesaClara.Api/         API em C#
-  Controllers/                 Rotas HTTP e respostas
-  Models/                      Contratos e dados do catálogo e do pagamento
-  Services/                    Fluxo de pagamento e comunicação com o gateway
-  Data/                        Persistência e consultas no SQLite
-tests/MesaClara.Api.Tests/      Testes da API com SQLite e transporte HTTP de teste
-```
+| Parte | Onde encontrar |
+| --- | --- |
+| Interface em React e JavaScript | [`App.jsx`](frontend/src/App.jsx) reúne a página. Os [componentes](frontend/src/components) incluem o catálogo, o checkout e a consulta. O [CSS](frontend/src/styles.css) define o layout e os estilos. |
+| Comunicação da interface com a API | [`api.js`](frontend/src/lib/api.js) concentra as requisições HTTP. [`payments.js`](frontend/src/lib/payments.js) reúne a formatação e os status exibidos. |
+| Entrada da API em C# | [`Program.cs`](backend/MesaClara.Api/Program.cs) configura a aplicação. Os [controllers](backend/MesaClara.Api/Controllers) recebem as requisições, e os [models](backend/MesaClara.Api/Models) definem os dados e contratos. |
+| Fluxo do Pix | [`PaymentService.cs`](backend/MesaClara.Api/Services/PaymentService.cs) coordena criação e consulta. [`PayZuGateway.cs`](backend/MesaClara.Api/Services/PayZuGateway.cs) faz as chamadas ao sandbox. |
+| Catálogo e banco de dados | [`ProductCatalog.cs`](backend/MesaClara.Api/Data/ProductCatalog.cs) define os kits e preços. [`PaymentRepository.cs`](backend/MesaClara.Api/Data/PaymentRepository.cs) guarda e consulta pagamentos no SQLite. |
+| Testes | [`PaymentFlowTests.cs`](tests/MesaClara.Api.Tests/PaymentFlowTests.cs) verifica os fluxos de pagamento. [`PaymentErrorTests.cs`](tests/MesaClara.Api.Tests/PaymentErrorTests.cs) cobre validação e falhas. |
+| Ambiente e automação | [`Dockerfile`](Dockerfile), [`compose.yaml`](compose.yaml), [script de configuração](scripts/Configurar-Sandbox.ps1) e [workflow de validação](.github/workflows/validacao.yml). |
 
-Para seguir uma compra no código, comece pela rota de criação no controller, que valida a entrada. O service coordena a chamada ao gateway e a gravação. A consulta posterior começa no mesmo controller, lê o registro no SQLite e atualiza o status quando o pagamento do PayZu está pendente.
+Para acompanhar a criação de um Pix, comece no [`Checkout.jsx`](frontend/src/components/Checkout.jsx), siga para o [`PaymentsController.cs`](backend/MesaClara.Api/Controllers/PaymentsController.cs) e depois para o service, o gateway e o repositório. A consulta começa no [`PaymentLookup.jsx`](frontend/src/components/PaymentLookup.jsx) e usa o mesmo controller para ler e, se necessário, atualizar o status salvo.
 
 ## Como verificar
+
+Na **validação com o sandbox da PayZu**, o checkout criou um Pix de teste de R$ 19,00 para o kit Agenda Clara. A interface mostrou o pagamento pendente e depois aprovado automaticamente. Ao recarregar a página, a API recuperou o mesmo pagamento aprovado no SQLite. Todas as operações ocorreram no ambiente de testes, sem cobrança real.
 
 ```sh
 dotnet test tests/MesaClara.Api.Tests
