@@ -1,0 +1,27 @@
+# Configuração local e segredos
+.env
+.env.*
+!.env.example
+**/appsettings.Local.json
+**/appsettings.*.local.json
+*.user
+
+# Dependências e saídas de build
+node_modules/
+dist/
+bin/
+obj/
+TestResults/
+.vs/
+
+# Bancos locais e arquivos temporários do SQLite
+backend/MesaClara.Api/.local-data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Arquivos do sistema
+.DS_Store
+Thumbs.db
